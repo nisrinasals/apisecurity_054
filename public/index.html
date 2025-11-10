@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pembuat API Key</title>
+    
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                Helvetica, Arial, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .api-container {
+            background-color: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            padding: 2rem;
+            max-width: 600px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        h2 {
+            text-align: center;
+            color: #111;
+            margin-top: 0;
+        }
+
+        p {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 1.5rem;
+        }
+
+        .btn-generate {
+            display: block;
+            width: 100%;
+            padding: 0.85rem 1rem;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #fff;
+            background-color: #007bff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            margin-bottom: 1.5rem;
+        }
+
+        .btn-generate:hover {
+            background-color: #0056b3;
+        }
+
+        .result-area {
+            display: flex;
+            width: 100%;
+        }
+
+        #api-key-output {
+            flex-grow: 1;
+            padding: 0.75rem;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 1rem;
+            border: 1px solid #ccc;
+            border-radius: 5px 0 0 5px;
+            background-color: #eee;
+            color: #333;
+            min-width: 0;
+        }
+
+        .btn-copy {
+            padding: 0.75rem 1rem;
+            font-size: 0.9rem;
+            color: #fff;
+            background-color: #28a745;
+            border: none;
+            border-radius: 0 5px 5px 0;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            white-space: nowrap; 
+        }
+
+        .btn-copy:hover {
+            background-color: #218838;
+        }
+        
+        #copy-feedback {
+            display: block;
+            text-align: center;
+            font-size: 0.9rem;
+            color: green;
+            height: 1.2em;
+            margin-top: 0.5rem;
+        }
+        
+        @media (max-width: 360px) {
+            .api-container {
+                padding: 1.5rem 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="api-container">
+        <h2>Pembuat API Key</h2>
+        <p>Klik tombol di bawah untuk membuat kunci API baru.</p>
+
+        <button id="generate-btn" class="btn-generate">Buat Kunci API Baru</button>
+
+        <label for="api-key-output" style="display: none;">Kunci API Anda</label>
+        <div class="result-area">
+            <input type="text" id="api-key-output" readonly placeholder="Kunci Anda akan muncul di sini...">
+            <button id="copy-btn" class="btn-copy">Salin</button>
+        </div>
+        
+        <span id="copy-feedback"></span>
+
+    </div>
+
+    <script>
+    // Elemen DOM (sama seperti sebelumnya)
+    const generateBtn = document.getElementById("generate-btn");
+    const copyBtn = document.getElementById("copy-btn");
+    const apiKeyOutput = document.getElementById("api-key-output");
+    const copyFeedback = document.getElementById("copy-feedback");
+
+    // 1. UBAHAN: Fungsi ini sekarang mengambil key dari server
+    async function generateApiKey() {
+        // Tampilkan status loading
+        apiKeyOutput.value = "Membuat kunci...";
+        copyFeedback.textContent = "";
+        generateBtn.disabled = true; // Nonaktifkan tombol sementara
+
+        try {
+            // Panggil server untuk membuat key
+            const response = await fetch('/create', { method: 'POST' });
+            const data = await response.json();
+
+            if (data.apikey) {
+                apiKeyOutput.value = data.apikey;
+            } else {
+                apiKeyOutput.value = "Gagal membuat kunci.";
+            }
+        } catch (error) {
+            console.error("Error generating key:", error);
+            apiKeyOutput.value = "Error koneksi ke server.";
+        }
+
+        generateBtn.disabled = false; // Aktifkan tombol kembali
+    }
+
+    // 2. UBAHAN: Fungsi ini sekarang juga menyimpan key ke server
+    async function copyToClipboard() {
+        const keyToCopy = apiKeyOutput.value;
+
+        // Jangan salin jika itu pesan error atau loading
+        if (!keyToCopy || keyToCopy.includes("...") || keyToCopy.includes("Gagal") || keyToCopy.includes("Error")) {
+            return;
+        }
+
+        // Langkah A: Salin ke clipboard
+        try {
+            await navigator.clipboard.writeText(keyToCopy);
+            // Sukses salin
+            copyFeedback.textContent = "Berhasil disalin ke clipboard!";
+
+            // Langkah B: Kirim key ke server untuk disimpan
+            await saveKeyToServer(keyToCopy);
+
+            setTimeout(() => {
+                copyFeedback.textContent = "";
+            }, 3000);
+
+        } catch (err) {
+            copyFeedback.textContent = "Gagal menyalin.";
+            console.error("Gagal menyalin: ", err);
+        }
+    }
+
+    // 3. FUNGSI BARU: Untuk mengirim key ke server
+    async function saveKeyToServer(key) {
+        try {
+            const response = await fetch('/savekey', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ apikey: key })
+            });
+            const data = await response.json();
+            console.log('Respon server (simpan):', data.message);
+        } catch (error) {
+            console.error("Error saving key:", error);
+            // Beri tahu pengguna jika gagal simpan
+            copyFeedback.textContent = "Disalin, tapi gagal simpan ke server.";
+        }
+    }
+
+    // Event listeners (sama seperti sebelumnya)
+    generateBtn.addEventListener("click", generateApiKey);
+    copyBtn.addEventListener("click", copyToClipboard);
+</script>
+
+</body>
+</html>
